@@ -97,10 +97,11 @@ table.t input,table.t select{width:100%}
   <section class="tab on" id="tab0">
     <div class="card">
       <h2>المدرسين</h2>
-      <p class="hint">اكتبي المادة بنفس اسمها في الجدول، علشان المدرس ميتحطش في لجنة مادته. تقدري تعدّلي أي اسم أو مادة مباشرة.</p>
+      <p class="hint">كل لجنة بتاخد مدرس من القائمة الأولى ومدرس من القائمة الثانية. اكتبي المادة بنفس اسمها في الجدول علشان المدرس ميتحطش في لجنة مادته.</p>
       <div class="row" style="margin-bottom:14px">
         <input id="t-name" class="grow" placeholder="اسم المدرس">
         <input id="t-subj" class="grow" placeholder="المادة (مثال: عربي)">
+        <select id="t-grp"><option value="1">القائمة الأولى</option><option value="2">القائمة الثانية</option></select>
         <button class="btn" onclick="addTeacher()">➕ إضافة</button>
       </div>
       <div id="teachers"></div>
@@ -121,7 +122,7 @@ table.t input,table.t select{width:100%}
   <section class="tab" id="tab2">
     <div class="card">
       <h2>القواعد</h2>
-      <p class="hint">القواعد الثابتة: المدرس ميراقبش مادته · المدرس ميتكررش في نفس الجلسة · الحمل بيتوزع بالتساوي · أي نقص بيتكتب "انتداب".</p>
+      <p class="hint">القواعد الثابتة: كل لجنة مدرس من القائمة الأولى ومدرس من الثانية · المدرس ميراقبش مادته · المدرس ميتكررش في نفس الجلسة · الحمل بيتوزع بالتساوي · أي نقص بيتكتب "انتداب".</p>
       <div class="row"><b>عدد الملاحظين في كل لجنة:</b><input id="inv" type="number" min="1" max="5" class="num" onchange="setInv(this.value)"></div>
     </div>
     <div class="card">
@@ -212,7 +213,7 @@ let uid=Date.now();const nid=p=>p+(uid++).toString(36);
 
 function defaults(){
   const T=[['ندرات محمد كمال','رياضيات'],['محمد حسن محمد','قران'],['عبد الرحمن أحمد','رياضيات'],['زينب محمد مصطفى','قران'],['ياسمين محمد أحمد','عربي'],['أحمد عبد الفتاح محمود','تربية رياضية'],['نعمات عبد الرحمن عبد الرحمن','رياض أطفال'],['السيدة محمد إبراهيم','عربي'],['إيمان السيد إبراهيم','عربي'],['محمد فتحي فتح الله','قران'],['شيماء عامر أحمد','دراسات'],['أسماء طارق محمد','تكنولوجيا'],['وفاء صلاح','عربي'],['سهر مرزوق','عربي'],['رانيا مجدي علي','عربي'],['هالة عبد العظيم','علوم'],['فاطمة رمزي','فلسفة'],['سمر صبحي','فرنساوي'],['ريهام فاروق','رياضيات'],['محمد حسن حسين','إنجليزي'],['منال جلال خيري','دراسات'],['داليا سيد','عربي'],['ولاء ناصر','']]
-    .map((r,i)=>({id:'t'+i,name:r[0],subj:r[1]}));
+    .map((r,i)=>({id:'t'+i,name:r[0],subj:r[1],g:i<12?1:2}));
   const S=(name,count,subjects,solo='')=>({id:nid('s'),name,count,subjects,solo});
   const D=(date,sessions)=>({id:nid('d'),date,sessions});
   return {school:'',inv:2,pairs:[],teachers:T,result:{},days:[
@@ -229,7 +230,8 @@ function defaults(){
 }
 let state;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){} stats();}
-function load(){try{const r=localStorage.getItem(KEY);if(r){state=JSON.parse(r);return}}catch(e){} state=defaults();}
+function load(){try{const r=localStorage.getItem(KEY);if(r){state=JSON.parse(r);migrate();return}}catch(e){} state=defaults();}
+function migrate(){state.teachers.forEach((t,i)=>{if(t.g!==1&&t.g!==2)t.g=i<12?1:2});}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
 const tById=id=>state.teachers.find(t=>t.id===id);
 const tByName=n=>state.teachers.find(t=>t.name===n);
@@ -255,16 +257,17 @@ function stats(){
 
 /* ---------- teachers ---------- */
 function renderTeachers(){
-  $('teachers').innerHTML=`<table class="t"><tr><th style="width:40px">#</th><th>الاسم</th><th>المادة</th><th style="width:70px"></th></tr>${
+  $('teachers').innerHTML=`<table class="t"><tr><th style="width:40px">#</th><th>الاسم</th><th>المادة</th><th style="width:150px">القائمة</th><th style="width:70px"></th></tr>${
    state.teachers.map((t,i)=>`<tr><td>${i+1}</td>
     <td><input value="${esc(t.name)}" onchange="editTeacher('${t.id}','name',this.value)"></td>
     <td><input value="${esc(t.subj)}" placeholder="غير محددة" onchange="editTeacher('${t.id}','subj',this.value)"></td>
+    <td><select onchange="editTeacher('${t.id}','g',this.value)"><option value="1" ${t.g===1?'selected':''}>الأولى</option><option value="2" ${t.g===2?'selected':''}>الثانية</option></select></td>
     <td><button class="btn del" onclick="delTeacher('${t.id}')">حذف</button></td></tr>`).join('')}</table>`;
 }
 function addTeacher(){const n=$('t-name').value.trim();if(!n)return toast('اكتبي اسم المدرس');
-  state.teachers.push({id:nid('t'),name:n,subj:$('t-subj').value.trim()});$('t-name').value='';$('t-subj').value='';
+  state.teachers.push({id:nid('t'),name:n,subj:$('t-subj').value.trim(),g:+$('t-grp').value});$('t-name').value='';$('t-subj').value='';
   clearResult();save();renderTeachers();toast('تمت الإضافة ✔');}
-function editTeacher(id,k,v){const t=tById(id);const old=t.name;t[k]=v.trim();
+function editTeacher(id,k,v){const t=tById(id);const old=t.name;t[k]=k==='g'?+v:v.trim();if(k==='g'){clearResult();save();renderTeachers();return}
   if(k==='name')Object.values(state.result).forEach(cs=>cs.forEach(c=>c.names=c.names.map(n=>n===old?t.name:n)));
   save();}
 function delTeacher(id){const t=tById(id);if(!t)return;state.teachers=state.teachers.filter(x=>x.id!==id);
@@ -329,14 +332,31 @@ function distribute(){
       const pick=[];
       const pool=state.teachers.filter(t=>!busy.has(t.id)&&!conflicts(t.subj,subj))
         .sort((a,b)=>load[a.id]-load[b.id]||order.get(a.id)-order.get(b.id));
-      for(const t of pool){if(pick.length>=K)break;if(pairBlocked(t.id,pick.map(x=>x.id)))continue;pick.push(t);busy.add(t.id)}
+      const names=[];
+      for(let k=0;k<K;k++){
+        const g=slotGroup(k);
+        const t=pool.find(t=>t.g===g&&!busy.has(t.id)&&!pairBlocked(t.id,pick.map(x=>x.id)));
+        if(t){pick.push(t);busy.add(t.id);names.push(t.name)}else names.push(ENT);
+      }
       pick.forEach(t=>load[t.id]++);
-      const names=pick.map(t=>t.name);while(names.length<K)names.push(ENT);
       comms.push({subj,names});
     }
     state.result[s.id]=comms;
   });
   save();renderResults();toast('تم التوزيع ✔');
+}
+const slotGroup=k=>(k%2)+1;
+const isSolo=(s,ci)=>ci===0&&!!(s.solo&&tById(s.solo));
+function slotProblem(s,ci,k,name){
+  if(name===ENT)return '';
+  const t=tByName(name);if(!t)return '';
+  const cs=state.result[s.id],c=cs[ci];
+  if(cs.some((x,xi)=>x.names.some((n,nk)=>n===name&&!(xi===ci&&nk===k))))return `${name} موجود بالفعل في نفس الجلسة`;
+  if(conflicts(t.subj,c.subj))return `${name} مادته ${t.subj} — ممنوع يراقب ${c.subj}`;
+  if(!isSolo(s,ci)&&t.g!==slotGroup(k))return `الخانة دي لمدرس من القائمة ${slotGroup(k)===1?'الأولى':'الثانية'}`;
+  const others=c.names.filter((n,nk)=>nk!==k).map(n=>tByName(n)?.id).filter(Boolean);
+  if(pairBlocked(t.id,others))return `${name} ممنوع يكون مع زميله في نفس اللجنة`;
+  return '';
 }
 function validate(){
   const w=[];
@@ -350,6 +370,7 @@ function validate(){
         if(seen[n])w.push([s.id,`${where}: ${n} مكرر في لجنة ${seen[n]} ولجنة ${ci+1}`,'bad']);else seen[n]=ci+1;
         if(conflicts(t.subj,c.subj))w.push([s.id,`${where} · لجنة ${ci+1}: ${n} بيراقب مادته (${c.subj})`,'bad']);
         if(pairBlocked(t.id,ids))w.push([s.id,`${where} · لجنة ${ci+1}: ${n} ممنوع يكون مع زميله`,'bad']);
+        const k=c.names.indexOf(n);if(!isSolo(s,ci)&&t.g!==slotGroup(k))w.push([s.id,`${where} · لجنة ${ci+1}: ${n} في خانة القائمة الغلط`,'bad']);
         ids.push(t.id);
       });
       if(!c.subj)w.push([s.id,`${where} · لجنة ${ci+1}: بدون مادة`,'ent']);
@@ -359,10 +380,7 @@ function validate(){
 }
 function slotClass(n,c,s,ci){
   if(n===ENT)return 'ent';
-  const t=tByName(n);if(!t)return '';
-  const cs=state.result[s.id];
-  const dup=cs.some((x,xi)=>xi!==ci&&x.names.includes(n))||c.names.filter(y=>y===n).length>1;
-  return (dup||conflicts(t.subj,c.subj))?'bad':'';
+  return slotProblem(s,ci,c.names.indexOf(n),n)?'bad':'';
 }
 function renderResults(){
   const has=Object.keys(state.result).length;
@@ -370,15 +388,19 @@ function renderResults(){
   const w=validate(),bad=w.filter(x=>x[2]==='bad'),ent=w.filter(x=>x[2]==='ent');
   $('warns').innerHTML=`<div class="card">${bad.length?bad.map(x=>`<div class="alert w">⛔ ${esc(x[1])}</div>`).join(''):'<div class="alert ok">✔ مفيش تعارض: كل مدرس مرة واحدة في الجلسة وبعيد عن مادته</div>'}
     ${ent.length?`<div class="alert w">📌 عدد الانتدابات: ${ent.length} — ${ent.slice(0,4).map(x=>esc(x[1])).join(' · ')}${ent.length>4?' …':''}</div>`:''}</div>`;
-  const opts=cur=>`<option ${cur===ENT?'selected':''}>${ENT}</option>`+state.teachers.map(t=>`<option ${t.name===cur?'selected':''}>${esc(t.name)}</option>`).join('');
+  const opts=(s,ci,k,cur)=>`<option ${cur===ENT?'selected':''}>${ENT}</option>`+state.teachers.filter(t=>t.name===cur||!slotProblem(s,ci,k,t.name)).map(t=>`<option ${t.name===cur?'selected':''}>${esc(t.name)}</option>`).join('');
   $('results').innerHTML=allSessions().map(({d,s})=>{const cs=state.result[s.id];if(!cs)return '';
     return `<div class="card"><h2>${fmtDate(d.date)}</h2><p class="hint">${esc(s.name)} · ${cs.length} لجنة</p>
     <table class="t"><tr><th style="width:36px">لجنة</th><th style="width:30%">المادة</th><th>الملاحظين</th></tr>
     ${cs.map((c,ci)=>`<tr><td><span class="pill">${ci+1}</span></td><td>${esc(c.subj)}</td><td>${c.names.map((n,k)=>
-      `<select class="slot ${slotClass(n,c,s,ci)}" onchange="setSlot('${s.id}',${ci},${k},this.value)">${opts(n)}</select>`).join('')}</td></tr>`).join('')}
+      `<select class="slot ${slotClass(n,c,s,ci)}" onchange="setSlot('${s.id}',${ci},${k},this.value)">${opts(s,ci,k,n)}</select>`).join('')}</td></tr>`).join('')}
     </table></div>`}).join('');
 }
-function setSlot(sid,ci,k,v){state.result[sid][ci].names[k]=v;save();renderResults();}
+function setSlot(sid,ci,k,v){
+  const s=allSessions().find(x=>x.s.id===sid).s;
+  const why=slotProblem(s,ci,k,v);
+  if(why){toast('⛔ '+why);renderResults();return}
+  state.result[sid][ci].names[k]=v;save();renderResults();toast('تم التعديل ✔');}
 
 /* ---------- export ---------- */
 let picked=null;
